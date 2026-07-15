@@ -1,0 +1,44 @@
+# ===========================
+# Build Stage
+# ===========================
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+
+WORKDIR /src
+
+# Copy solution file
+COPY ProductManagement.sln .
+
+# Copy project files
+COPY ProductManagement.API/ProductManagement.API.csproj ProductManagement.API/
+COPY ProductManagement.Application/ProductManagement.Application.csproj ProductManagement.Application/
+COPY ProductManagement.Domain/ProductManagement.Domain.csproj ProductManagement.Domain/
+COPY ProductManagement.Infrastructure/ProductManagement.Infrastructure.csproj ProductManagement.Infrastructure/
+
+# Restore only the API project
+RUN dotnet restore ProductManagement.API/ProductManagement.API.csproj
+
+# Copy the remaining source code
+COPY . .
+
+# Publish the API
+WORKDIR /src/ProductManagement.API
+
+RUN dotnet publish ProductManagement.API.csproj \
+    -c Release \
+    -o /app/publish \
+    --no-restore \
+    /p:UseAppHost=false
+
+# ===========================
+# Runtime Stage
+# ===========================
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+
+WORKDIR /app
+
+COPY --from=build /app/publish .
+
+EXPOSE 80
+EXPOSE 443
+
+ENTRYPOINT ["dotnet", "ProductManagement.API.dll"]
